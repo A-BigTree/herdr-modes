@@ -287,6 +287,7 @@ export function buildRequirements({
   return {
     requirements,
     order,
+    nodes,
     totalTerminals: nodes.length,
   };
 }

@@ -6,7 +6,7 @@ Agent 工具集合，目前包含 Herdr Desktop 的侧边栏 mod。
 
 ### Multi-Repo Sidebar
 
-把 Herdr 的 space 组织成「需求 → 工作区仓库 → 代码仓库 → Agent / 子 Agent」的侧边栏。需求行展示工作区仓库；直接子 Agent 按其 git 仓库聚类，仓库名作为弱化描述，Agent 作为视觉主体；分支单独一行，并显示 powerlevel10k 风格的 git 状态（`!N`、`+N`、`?N`、`✘N`、`⇡N`、`⇣N`）。
+把 Herdr 的 space 组织成「需求 → 工作区仓库 → 代码仓库 → Agent / 子 Agent」的侧边栏。需求行展示工作区仓库；直接子 Agent 按其 git 仓库聚类，仓库名作为弱化描述，Agent 作为视觉主体；分支单独一行，并显示 powerlevel10k 风格的 git 状态（`!N`、`+N`、`?N`、`✘N`、`⇡N`、`⇣N`）。安装了 tbus 时，底部还会按当前聚焦 Agent 展示与它直接相关及所在需求树的 tbus 任务。
 
 ![Multi-Repo Sidebar](herdr-mods/multi-repo-sidebar/preview.png)
 
@@ -39,7 +39,7 @@ herdr-app do layout.switch '{"name":"Multi-Repo-Sidebar"}'
 }
 ```
 
-注意：该 mod 会通过 `exec("git")` 读取仓库状态，并用 `watchFolder` 监听本地仓库目录；不发起网络请求。详见 `RECIPE.md` 的 **Watch out**。
+注意：该 mod 会通过 `exec("git")` 读取仓库状态、用 `watchFolder` 监听本地仓库目录，并在 tbus 可用时通过 `exec("tbus")` 读取任务；不发起网络请求。详见 `RECIPE.md` 的 **Watch out**。
 
 ### Better Files Preview
 

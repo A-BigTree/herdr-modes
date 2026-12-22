@@ -3,11 +3,13 @@ export const PREFERENCES_KEY = "multi-repo.preferences";
 export const PREFERENCE_DEFAULTS = {
   showBranch: true,
   showStatus: true,
+  showTbus: true,
 };
 
 export const PREFERENCE_TOGGLES = [
   { key: "showBranch", label: "仓库分支名", description: "在仓库行下方显示分支名" },
   { key: "showStatus", label: "Git 状态", description: "在仓库名后显示改动、同步状态" },
+  { key: "showTbus", label: "tbus 任务", description: "在侧边栏底部显示当前 Agent 的相关任务" },
 ];
 
 export function normalizePreferences(value) {
@@ -15,6 +17,7 @@ export function normalizePreferences(value) {
   return {
     showBranch: raw.showBranch !== false,
     showStatus: raw.showStatus !== false,
+    showTbus: raw.showTbus !== false,
   };
 }
 

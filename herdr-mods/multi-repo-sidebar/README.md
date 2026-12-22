@@ -70,7 +70,7 @@ herdr-app do layout.switch '{"name":"main"}'
 - 上下拖动需求行：调整 space 顺序，与 Herdr 默认侧栏一致；只允许在同一台机器内排序。
 - 点击工作区仓库行：切换 space；tooltip 显示完整工作区仓库名和分支。
 - 点击顶层终端 / 仓库 / agent / sub-agent 行：聚焦对应终端；没有 pane 的 sub-agent 用 `terminal.peek` 打开 peek 窗口。
-- 点击需求第一行右侧的齿轮按钮：打开显示设置面板，可分别隐藏/显示仓库分支名和 git 状态。
+- 点击需求第一行右侧的齿轮按钮：打开显示设置面板，可分别隐藏/显示仓库分支名、git 状态和 tbus 任务。
 - 设置面板里的「在 Herdr 设置中切换布局」：关闭面板并打开 `Settings → Look`，在那里选择 `Multi-Repo-Sidebar` layout。
 - 点击需求第一行右键：打开 Herdr 原生 space 菜单。
 - 侧边栏窄于 160px 时变成 rail：显示需求头像，点击选择 space，底部 `»` 展开。
@@ -85,11 +85,23 @@ herdr-app do layout.switch '{"name":"main"}'
   - `✘N`：N 个冲突。
   - `⇡N`：N 个提交待推送。
   - `⇣N`：落后远端 N 个提交。
-- 显示设置保存在 `shared()` 的 `multi-repo.preferences`，默认两项都显示；设置面板里点一下立即生效，对已经打开的侧边栏同样生效。
+- 显示设置保存在 `shared()` 的 `multi-repo.preferences`，默认三项都显示；设置面板里点一下立即生效，对已经打开的侧边栏同样生效。
 - 缓存按 `[machine, cwd]` 保存，15 秒 TTL；最多 6 个读取并发，其余排队。
 - 本地仓库读取成功后监听目录变化；远程机器靠定时回退。
 - git 失败时保留上一次成功结果，稍后重试；不阻塞渲染。
 - `herdr-app check` 期间不会执行 git、timer 或 watcher。
+
+## tbus 任务
+
+底部区域仅在 **tbus 已安装**、**当前聚焦终端能对应到 tbus Agent**、且该 Agent **有相关任务** 时显示；任一条件不满足时整个区域不占空间。
+
+- 通过 `exec` 以操作者身份读取 `tbus agent ls --json` 和 `tbus task ls --all --json`，执行前清掉 `HC_TERMINAL_ID`，避免被 tbus 当成某个受限 Agent。
+- 聚焦终端的本地终端号匹配 tbus Agent 的 `runtime_id`，得到对应的 `rN`。
+- 直接相关任务：`owner` 或 `assignee` 等于该 `rN`；再把这些任务所在的整棵需求树（或普通根任务子树）补齐。直接相关行用主文本色，其余行弱化。
+- 树节点显示状态图标、`jN`、标题、执行方 `rN` 和后代 `done/total` 进度 pill；有子任务时可逐级折叠，折叠状态保存在 `localStorage` 的 `multi-repo.tbus.collapsed`，整个区域的折叠状态保存在 `multi-repo.tbus.section-collapsed`。
+- 点击任务行聚焦对应执行方的 live 终端；找不到 live 终端时若有子任务则切换折叠。
+- 每 2 秒检查一次，成功结果缓存 4 秒，失败后 15 秒重试；窗口不可见时暂停轮询；`herdr-app check` 期间不执行命令。
+- 远程机器上的终端不匹配本机 tbus；窄于 160px 的 rail 模式不显示该区域。
 
 ## 开发
 
@@ -103,5 +115,5 @@ herdr-app check ~/.config/herdr-app/mods/multi-repo-sidebar
 修改 `mods/multi-repo-sidebar/main.js` 或 `mods/multi-repo-sidebar/lib/*.js` 后 Herdr 会热加载。若渲染出错，检查
 `~/.config/herdr-app/mods/multi-repo-sidebar.error`（如存在）。
 
-设计文档：`docs/plans/2026-11-20-multi-repo-sidebar-design.md`。
+设计文档：`docs/plans/2026-11-20-multi-repo-sidebar-design.md`、`docs/plans/2026-12-22-tbus-tasks-design.md`。
 实施计划：`docs/plans/2026-11-20-multi-repo-sidebar.md`。
