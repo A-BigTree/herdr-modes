@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   PREFERENCE_DEFAULTS,
+  clampDockColumns,
   isVisible,
   normalizePreferences,
   togglePreference,
@@ -15,14 +16,20 @@ test("missing or malformed preferences fall back to showing everything", () => {
 });
 
 test("explicit false hides a part, anything else keeps it visible", () => {
-  assert.deepEqual(normalizePreferences({ showBranch: false, showStatus: "no", showTbus: false }), {
-    showBranch: false,
-    showStatus: true,
-    showTbus: false,
-  });
+  assert.deepEqual(
+    normalizePreferences({ showBranch: false, showStatus: "no", showTbus: false, autoDock: false }),
+    {
+      showBranch: false,
+      showStatus: true,
+      showTbus: false,
+      autoDock: false,
+      dockColumns: 2,
+    },
+  );
   assert.equal(isVisible({ showBranch: false }, "showBranch"), false);
   assert.equal(isVisible({ showBranch: 0 }, "showBranch"), true);
   assert.equal(isVisible({ showTbus: false }, "showTbus"), false);
+  assert.equal(isVisible({ autoDock: false }, "autoDock"), false);
 });
 
 test("toggle flips one preference and leaves the others alone", () => {
@@ -30,16 +37,29 @@ test("toggle flips one preference and leaves the others alone", () => {
     showBranch: false,
     showStatus: true,
     showTbus: true,
+    autoDock: true,
+    dockColumns: 2,
   });
   assert.deepEqual(togglePreference({ showBranch: false, showStatus: true, showTbus: true }, "showBranch"), {
     showBranch: true,
     showStatus: true,
     showTbus: true,
+    autoDock: true,
+    dockColumns: 2,
   });
   assert.deepEqual(togglePreference({ showBranch: true, showStatus: true, showTbus: true }, "showTbus"), {
     showBranch: true,
     showStatus: true,
     showTbus: false,
+    autoDock: true,
+    dockColumns: 2,
+  });
+  assert.deepEqual(togglePreference({ showBranch: true, showStatus: true, autoDock: true }, "autoDock"), {
+    showBranch: true,
+    showStatus: true,
+    showTbus: true,
+    autoDock: false,
+    dockColumns: 2,
   });
 });
 
@@ -48,5 +68,23 @@ test("unknown keys do not change preferences", () => {
     showBranch: false,
     showStatus: true,
     showTbus: true,
+    autoDock: true,
+    dockColumns: 2,
   });
+});
+
+test("auto docking defaults on with two columns", () => {
+  assert.equal(PREFERENCE_DEFAULTS.autoDock, true);
+  assert.equal(PREFERENCE_DEFAULTS.dockColumns, 2);
+  assert.deepEqual(normalizePreferences({}), PREFERENCE_DEFAULTS);
+  assert.equal(normalizePreferences({ autoDock: false }).autoDock, false);
+});
+
+test("dock columns clamp to 1..4 and ignore junk", () => {
+  assert.equal(normalizePreferences({ dockColumns: 0 }).dockColumns, 1);
+  assert.equal(normalizePreferences({ dockColumns: 9 }).dockColumns, 4);
+  assert.equal(normalizePreferences({ dockColumns: "3" }).dockColumns, 3);
+  assert.equal(normalizePreferences({ dockColumns: 2.6 }).dockColumns, 3);
+  assert.equal(normalizePreferences({ dockColumns: "x" }).dockColumns, 2);
+  assert.equal(clampDockColumns(undefined), 2);
 });
