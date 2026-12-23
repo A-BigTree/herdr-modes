@@ -58,7 +58,20 @@ import {
   normalizePreferences,
   togglePreference as flipPreference,
 } from "./lib/preferences.js";
-import { Avatar, AgentStatus, BranchStatus, CountPill, Icon, IconButton, ProgramIcon, Rail, Status, ToggleRow } from "./lib/ui.js";
+import { agentForTerminal, parseTbusJson, selectTbusTrees, taskStateLabel } from "./lib/tbus.js";
+import {
+  Avatar,
+  AgentStatus,
+  BranchStatus,
+  CountPill,
+  Icon,
+  IconButton,
+  ProgramIcon,
+  Rail,
+  Status,
+  TaskState,
+  ToggleRow,
+} from "./lib/ui.js";
 import {
   SORTS,
   collectAgents,
@@ -95,6 +108,9 @@ function writeSet(key, value) {
   localStorage.setItem(key, JSON.stringify([...value]));
 }
 
+const TBUS_TTL = 4000;
+const TBUS_RETRY = 15000;
+
 function readMap(key) {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}");
@@ -123,6 +139,10 @@ export default class RequirementsSidebar extends View {
     this.branchBusy = false;
     this.watchers = new Map();
     this.collapsed = readSet("multi-repo.collapsed");
+    this.tbusCollapsed = readSet("multi-repo.tbus.collapsed");
+    this.tbusExpanded = readSet("multi-repo.tbus.expanded");
+    this.tbus = { agents: [], tasks: [], checkedAt: 0, error: null, focusKey: null };
+    this.tbusBusy = false;
     this.pressed = null;
     this.over = null;
     this.dock = null;
@@ -137,6 +157,8 @@ export default class RequirementsSidebar extends View {
     if (!checking() && this.panel === "sidebar") {
       cx.timer.after(500, (cx) => this.refreshBranches(cx));
       cx.timer.every(1500, (cx) => this.refreshBranches(cx));
+      cx.timer.after(500, (cx) => this.refreshTbus(cx));
+      cx.timer.every(2000, (cx) => this.refreshTbus(cx));
       cx.timer.every(1000, (cx) => this.dockTick(cx));
       cx.timer.every(30000, (cx) => {
         this.touchAgents(Date.now());
@@ -241,6 +263,85 @@ export default class RequirementsSidebar extends View {
     else this.collapsed.add(id);
     writeSet("multi-repo.collapsed", this.collapsed);
     cx.notify();
+  }
+
+  tbusCollapsedState(id, defaultCollapsed) {
+    if (this.tbusCollapsed.has(id)) return true;
+    if (this.tbusExpanded.has(id)) return false;
+    return defaultCollapsed;
+  }
+
+  toggleTbusNode(id, cx, defaultCollapsed = false) {
+    if (this.tbusCollapsedState(id, defaultCollapsed)) {
+      this.tbusCollapsed.delete(id);
+      this.tbusExpanded.add(id);
+    } else {
+      this.tbusExpanded.delete(id);
+      this.tbusCollapsed.add(id);
+    }
+    writeSet("multi-repo.tbus.collapsed", this.tbusCollapsed);
+    writeSet("multi-repo.tbus.expanded", this.tbusExpanded);
+    cx.notify();
+  }
+
+  async execTbus(args) {
+    if (window()?.platform === "windows") return exec("tbus", args, { timeout: 8000 });
+    return exec("sh", ["-c", 'unset HC_TERMINAL_ID; exec tbus "$@"', "tbus", ...args], { timeout: 8000 });
+  }
+
+  refreshTbus(cx) {
+    if (checking() || this.panel !== "sidebar" || !this.model) return;
+    if (window()?.visible === false) return;
+    if (this.tbusBusy) return;
+    const focusKey = this.focusedTerminal ?? "";
+    const ttl = this.tbus.error ? TBUS_RETRY : TBUS_TTL;
+    const now = Date.now();
+    if (focusKey === this.tbus.focusKey && now - this.tbus.checkedAt < ttl) return;
+    const previous = this.tbus;
+    this.tbusBusy = true;
+    cx.spawn(async (cx) => {
+      let next;
+      try {
+        const [agentsResult, tasksResult] = await Promise.all([
+          this.execTbus(["agent", "ls", "--json"]),
+          this.execTbus(["task", "ls", "--all", "--json"]),
+        ]);
+        const agents = parseTbusJson(agentsResult);
+        const tasks = parseTbusJson(tasksResult);
+        if (agents && tasks) next = { agents, tasks, checkedAt: Date.now(), error: null, focusKey };
+        else next = { ...previous, checkedAt: Date.now(), error: "unavailable", focusKey };
+      } catch {
+        next = { ...previous, checkedAt: Date.now(), error: "unavailable", focusKey };
+      } finally {
+        this.tbusBusy = false;
+      }
+      this.tbus = next;
+      const before = JSON.stringify({
+        agents: previous.agents,
+        tasks: previous.tasks,
+        error: previous.error,
+        focusKey: previous.focusKey,
+      });
+      const after = JSON.stringify({ agents: next.agents, tasks: next.tasks, error: next.error, focusKey: next.focusKey });
+      if (before !== after) cx.notify();
+    });
+  }
+
+  tbusView() {
+    if (!this.prefs?.showTbus || this.tbus.error) return null;
+    const agent = agentForTerminal(this.tbus.agents, this.focusedTerminal);
+    if (!agent) return null;
+    const roots = selectTbusTrees(this.tbus.tasks, agent.id);
+    if (!roots.length) return null;
+    return { agent, roots, count: roots.length };
+  }
+
+  tbusAgentTerminal(agentId) {
+    if (!agentId || !this.model) return null;
+    const agent = (this.tbus.agents ?? []).find((candidate) => candidate?.id === agentId && candidate.state !== "gone");
+    const local = normalizeId(agent?.runtime_id);
+    if (!local) return null;
+    return (this.model.nodes ?? []).find((node) => !node.machine && node.local === local) ?? null;
   }
 
   branchLine(info, t, indent, prefs) {
@@ -908,7 +1009,7 @@ export default class RequirementsSidebar extends View {
     this.model = model;
     setAgentOrder(model.order);
     if (narrow()) return this.rail(t, model);
-    return this.full(t, model);
+    return this.full(t, model, this.tbusView());
   }
 
   settings(t) {
@@ -1536,7 +1637,7 @@ export default class RequirementsSidebar extends View {
       );
   }
 
-  full(t, model) {
+  full(t, model, tbus = null) {
     const activeIndex = model.requirements.findIndex((requirement) => requirement.active);
     const active = model.requirements[activeIndex]?.id;
     if (active && active !== this.revealed) {
@@ -1551,19 +1652,169 @@ export default class RequirementsSidebar extends View {
       .border_t(1)
       .border_color(t.border)
       .text_size(13)
-      .child(this.header(t, model.requirements.length, agents().length))
       .child(
         v_flex()
-          .id("requirements-list")
+          .id("requirements-top")
+          .flex_basis(0)
+          .flex_grow(tbus ? 11 : 1)
+          .flex_shrink(1)
+          .min_h(0)
+          .child(this.header(t, model.requirements.length, agents().length))
+          .child(
+            v_flex()
+              .id("requirements-list")
+              .flex_1()
+              .min_h(0)
+              .px(8)
+              .pb(10)
+              .overflow_y_scrollbar()
+              .mode("always")
+              .track_scroll(this.scroll)
+              .children(model.requirements.map((requirement) => this.requirement(requirement, t))),
+          ),
+      )
+      .when(Boolean(tbus), (el) =>
+        el.child(
+          v_flex()
+            .id("tbus-dock")
+            .flex_basis(0)
+            .flex_grow(9)
+            .flex_shrink(1)
+            .min_h(0)
+            .child(this.tbusPanel(tbus, t)),
+        ),
+      );
+  }
+
+  tbusPanel(tbus, t) {
+    return v_flex()
+      .id("tbus-panel")
+      .flex_1()
+      .min_h(0)
+      .border_t(1)
+      .border_color(t.border)
+      .child(
+        h_flex()
+          .id("tbus-header")
+          .h(32)
+          .flex_none()
+          .px(8)
+          .gap(6)
+          .items_center()
+          .child(
+            h_flex()
+              .flex_1()
+              .min_w(0)
+              .gap(5)
+              .items_center()
+              .child(div().w(3).h(13).flex_none().rounded(2).bg(t.accent))
+              .child(
+                div()
+                  .flex_none()
+                  .text_size(12)
+                  .font_semibold()
+                  .text_color(t.foreground)
+                  .child("tbus任务看板"),
+              )
+              .child(
+                div()
+                  .flex_1()
+                  .min_w(0)
+                  .truncate()
+                  .text_size(11)
+                  .text_color(t.muted)
+                  .child(tbus.agent.name || tbus.agent.id),
+              )
+              .child(CountPill(tbus.count)),
+          ),
+      )
+      .child(
+        v_flex()
+          .id("tbus-list")
           .flex_1()
           .min_h(0)
-          .px(8)
-          .pb(10)
           .overflow_y_scrollbar()
           .mode("always")
-          .track_scroll(this.scroll)
-          .children(model.requirements.map((requirement) => this.requirement(requirement, t))),
+          .pb(8)
+          .children(this.tbusRows(tbus.roots, t)),
       );
+  }
+
+  tbusRows(roots, t) {
+    return roots.map((root, index) =>
+      v_flex()
+        .flex_none()
+        .when(index > 0, (el) => el.pt(12))
+        .child(this.tbusNode(root, t, 0, index)),
+    );
+  }
+
+  tbusNode(node, t, depth, rootIndex = 0) {
+    const defaultCollapsed = depth === 0 && rootIndex >= 2;
+    const row = this.tbusRow(node, t, depth, rootIndex);
+    if (!node.children.length || (depth === 0 && this.tbusCollapsedState(node.id, defaultCollapsed))) return row;
+    const indent = depth === 0 ? { ml: 14, pl: 12 } : { ml: 10, pl: 8 };
+    return v_flex()
+      .flex_none()
+      .child(row)
+      .child(
+        v_flex()
+          .flex_none()
+          .ml(indent.ml)
+          .pl(indent.pl)
+          .border_l(1)
+          .border_color(t.border)
+          .children(node.children.map((child) => this.tbusNode(child, t, depth + 1, rootIndex))),
+      );
+  }
+
+  tbusRow(node, t, depth, rootIndex = 0) {
+    const task = node.task;
+    const hasChildren = node.children.length > 0;
+    const defaultCollapsed = depth === 0 && rootIndex >= 2;
+    const collapsed = depth === 0 && this.tbusCollapsedState(node.id, defaultCollapsed);
+    const assignee = task.assignee || null;
+    const assigneeNode = this.tbusAgentTerminal(assignee);
+    const stateLabel = taskStateLabel(task.state);
+    const rootToggle = depth === 0 && hasChildren;
+    const tooltip = `${node.id} · ${task.title || node.id} · ${stateLabel}${assignee ? ` · ${assignee}` : ""}${
+      node.direct ? " · 直接相关" : ""
+    }${rootToggle ? (collapsed ? " · 点击展开" : " · 点击折叠") : ""}`;
+    return h_flex()
+      .id(`tbus-task-${node.id}`)
+      .h(28)
+      .pl(depth === 0 ? 8 : 0)
+      .pr(8)
+      .gap(5)
+      .rounded(5)
+      .items_center()
+      .cursor_pointer()
+      .hover((style) => style.bg(t.hover))
+      .on_click((_event, cx) => {
+        if (rootToggle) this.toggleTbusNode(node.id, cx, defaultCollapsed);
+        else if (assigneeNode) this.focusAgent(assigneeNode);
+      })
+      .tooltip(tooltip)
+      .child(
+        div()
+          .size(14)
+          .flex_none()
+          .flex()
+          .items_center()
+          .justify_center()
+          .child(TaskState(t, task.state)),
+      )
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .when(depth === 0, (el) => el.text_size(12.5).font_medium())
+          .when(depth > 0, (el) => el.text_size(12))
+          .text_color(node.direct ? t.foreground : t.muted)
+          .child(task.title || node.id),
+      )
+      .when(node.total > 0, (el) => el.child(CountPill(`${node.done}/${node.total}`)));
   }
 
   requirement(requirement, t) {

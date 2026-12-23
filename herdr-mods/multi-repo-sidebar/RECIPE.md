@@ -1,6 +1,6 @@
 # Multi-Repo Sidebar
 
-A Herdr sidebar mod for requirements that fan out across several repositories. Each space becomes a requirement, the workspace repository and its agents sit underneath it, and the repositories that the workspace agent spawned its sub-agents into are shown as dim labels above those agents. Powerlevel10k-style git state sits after each repository name; branch names stay on their own line, so long project names no longer hide them. A `需求 | Agents` switch at the top opens an agents view that mirrors Herdr's default agent list, grouped by requirement or ordered by priority. A gear button opens a small display-settings panel. The share also installs a layout card named `Multi-Repo-Sidebar` under `Settings → Look → Layout`, which is the manual switch entry; it keeps Herdr's default thumbnail, and a mod-only install has no entry at all.
+A Herdr sidebar mod for requirements that fan out across several repositories. Each space becomes a requirement, the workspace repository and its agents sit underneath it, and the repositories that the workspace agent spawned its sub-agents into are shown as dim labels above those agents. Powerlevel10k-style git state sits after each repository name; branch names stay on their own line, so long project names no longer hide them. A `需求 | Agents` switch at the top opens an agents view that mirrors Herdr's default agent list, grouped by requirement or ordered by priority. When tbus is installed, a collapsible footer shows the focused Agent's related tbus tasks and the requirement/parent tree they belong to. A gear button opens a small display-settings panel. The share also installs a layout card named `Multi-Repo-Sidebar` under `Settings → Look → Layout`, which is the manual switch entry; it keeps Herdr's default thumbnail, and a mod-only install has no entry at all.
 
 ![Multi-Repo Sidebar](preview.png)
 
@@ -16,10 +16,11 @@ The mod fills one sidebar block. The recommended width is 280px; the block needs
 - **Repository label**, 24px tall, indented 24px: a 12px branch icon and repository name both in `dim`, git state on the right, and a count pill when more than one direct agent lives in that repository.
 - **Repository branch line**, 20px tall, left-aligned with the repository icon: branch name in `dim`.
 - **Repository agents and sub-agents**, 26px tall: repository agents are indented 24px and use a 12px tree rail; deeper sub-agents keep the same rail style at 12px per level. Agent names use `foreground`, so agents read as the subject and repositories read as descriptions. Agent status is on the right.
+- **tbus footer**, only when the focused terminal maps to a tbus Agent with related tasks: a 1px top border, a 30px header (`tbus 任务`, the Agent name, a task-count pill), and task rows that grow with the requirements list (no inner height cap). Rows show a todo/check/cross task-state icon, title, and a `done/total` pill for descendants; child tasks sit inside a thin vertical guide line without tree glyphs, leading arrows, or visible `jN`/`rN` ids. Directly related tasks use `foreground`; context tasks in the same tree use `muted`.
 - **Agents group header**, 28px tall: the requirement name or priority section (`Needs you`, `Done`, `Working`, `Idle`), a count, and, when folded, the most urgent status badge plus `›`.
 - **Agent row**, 30px tall: a 16px program icon, the agent name, an optional `· detail`, the machine for remote agents, a sub-agent fold chevron, relative time, and the status. Hovering swaps the time for a 13px pin button.
 - **Agent sub-agent row**, 26px tall: 8px indent with 8px tree rails and a 6px gap (each deeper level adds 10px), a 14px program icon, the terminal name, and status.
-- **Rail below 160px**: the requirement view keeps 32×28 avatar cells; the agents view shows compact 32×26 rows with a small index and status. Both end with an `≡` / `A` view toggle and a `»` expand control.
+- **Rail below 160px**: the requirement view keeps 32×28 avatar cells (the tbus footer is hidden there); the agents view shows compact 32×26 rows with a small index and status. Both end with an `≡` / `A` view toggle and a `»` expand control.
 
 All colors come from `theme()`: `chrome`, `border`, `foreground`, `muted`, `dim`, `selected`, `hover`, `working`, `accent`, `blocked`, `ansi1`, `ansi2`.
 
@@ -43,6 +44,14 @@ Git state, after the repository name:
 - `⇣N` commits to pull, `ansi1` color.
 - Icon and number are separate 10.5px text nodes with `gap(2)`; status groups have `gap(7)`.
 
+tbus task state glyphs, left of the title:
+
+- `done`: check icon in `done`/`ansi2` color.
+- `failed`/`lost`/`cancelled`: cross icon in `blocked` color (`cancelled` in `dim`).
+- everything else (`waiting`, `ready`, `queued`, `running`, `blocked`): todo box icon in `muted` color.
+
+Child tasks are indented instead of using agent tree rails; task and assignee ids stay in the tooltip only.
+
 Agents view, mirroring Herdr's built-in `agents` mod:
 
 - `shared("multi-repo.view")` is `"requirements"` or `"agents"`; `shared("agents.sort")` is `"grouped"` or `"priority"`, the same key the built-in mod uses.
@@ -57,12 +66,14 @@ Clicks and keys:
 - Requirement row drag: mouse down stores the space id, mouse move marks the row under the pointer when it is on the same machine, mouse up runs `run("space.move", { id: from, index: target + 1 })`; a 2px `accent` line marks the drop edge and the dragged row dims to 0.5 opacity.
 - Requirement row, inactive: `run("space.select", { id })`.
 - Requirement row, active: toggles collapse. Collapsed IDs persist in `localStorage` under `multi-repo.collapsed`.
-- Header gear button: `openOverlay` with this same mod, `kind: "popup"`, `width: 280`, `height: 320`, `props: { panel: "settings" }`. The copy renders three checkbox rows and a column stepper instead of the sidebar; a click toggles `shared("multi-repo.preferences")` through `setShared`, and `×` or Esc closes it.
+- Header gear button: `openOverlay` with this same mod, `kind: "popup"`, `width: 280`, `height: 320`, `props: { panel: "settings" }`. The copy renders four checkbox rows (`仓库分支名`, `Git 状态`, `tbus 任务`, `自动停靠子 agent`) plus a column stepper instead of the sidebar; a click toggles `shared("multi-repo.preferences")` through `setShared`, and `×` or Esc closes it.
 - Requirement row, right click: `openOverlay` with the `menu` mod, `props: { tab: "space", target: { id } }`.
 - Workspace repository line: `run("space.select", { id })`.
 - Repository label: focuses its first agent.
 - Terminal with a pane: `run("pane.focus", { pane })`.
 - Terminal with no pane (a child sub-agent): `run("terminal.peek", { terminal })`, which opens the peek window.
+- tbus root task click: toggles its children, stored as a set under `multi-repo.tbus.collapsed`; child task rows have no collapse control.
+- tbus task row click: focuses the task assignee's live terminal (`pane.focus`, or `terminal.peek` when it has no pane); when no live terminal matches and the node has children, it toggles the node instead.
 - Agents view row: `run("pane.focus", { pane })`; right click reuses this mod's `panel: "actions"` popup. A listed sub-agent uses `pane.focus` by terminal, others use `terminal.peek`. The hover pin calls `run("terminal.pin", { terminal, pinned })`.
 - Agents group header or fold chevron: toggles that group or agent in memory.
 - Sort button: `openOverlay` with this mod and `props: { panel: "sort" }`; an item writes `shared("agents.sort")` and closes the popup.
@@ -84,6 +95,8 @@ Auto docking runs on a 1000ms tick while `autoDock` is on:
 
 Branch data loads after 500ms, then a 1500ms tick checks the 15s TTL. Up to six git reads run at once. Local repository roots are watched with `watchFolder`; a change only marks the cache stale, so the last branch/status stays visible while the next read runs. The view only redraws when a visible branch or status value actually changes.
 
+tbus data loads after 500ms and a 2000ms tick checks a 4s TTL on success or a 15s retry after failure. It pauses while `window()?.visible === false` and never runs during `checking()`. Two reads run in parallel: `tbus agent ls --json` and `tbus task ls --all --json`. The footer is rendered only when tbus succeeds, the focused terminal maps to a live tbus Agent, and that Agent has at least one directly related task; otherwise the requirements list takes the full height. The view only redraws when agents, tasks, error state or the focused terminal key changes.
+
 ## Built from
 
 ```text
@@ -94,9 +107,10 @@ mods/multi-repo-sidebar/
   lib/model.js
   lib/agents-view.js
   lib/branches.js
+  lib/tbus.js
   lib/preferences.js
   lib/ui.js
-  icons/{branch,check,chevron-down,chevron-right,clock,folder,layers,pin,pin-off,plus,settings,spinner}.svg
+  icons/{branch,check,chevron-down,chevron-right,clock,cross,folder,layers,pin,pin-off,plus,settings,spinner,todo}.svg
   THIRD_PARTY.md
 ```
 
@@ -149,13 +163,14 @@ Data path:
 - Workspace repository: the first live top-level terminal's `cwd` that is not `home()`, else `space.folder`. Repository name and branch come from git.
 - Direct children of each top-level agent are grouped by their git root (`git rev-parse --path-absolute --show-toplevel`), not by the immediate `cwd`. Same root means one repository label. Deeper sub-agents stay under their parent.
 - The workspace repository's branch status is read from its own `cwd`; each repository label reads its own first agent `cwd`.
+- tbus footer: the focused terminal address must be a local bare terminal id (no machine prefix). `agentForTerminal` matches it against a live tbus Agent's `runtime_id` (smallest `rN` wins). `selectTbusTrees` marks tasks whose `owner` or `assignee` equals that Agent id as direct, resolves each direct task to its requirement root (or the topmost parent when there is no requirement), then pulls in that whole subtree. Roots sort open first, then newest `update_time`, then numeric id; children sort by numeric id. Each node carries descendant `done`/`total` counts and a `direct` flag.
 
 Herdr API and commands used:
 
 - Views: `View`, `div`, `v_flex`, `h_flex`, `ScrollHandle`.
 - Read: `spaces`, `agents`, `terminals`, `panes`, `focused`, `layout`, `theme`, `home`, `window`, `shared`, `checking`.
-- Actions: `run("space.select")`, `run("space.new")`, `run("pane.focus")`, `run("terminal.peek")`, `run("layout.resize")`, `openOverlay`, `closeOverlay`, `setAgentOrder`, `setShared`, `props`.
-- Process/files: `exec("git", ...)` and `watchFolder(repoRoot)`.
+- Actions: `run("space.select")`, `run("space.new")`, `run("pane.focus")`, `run("terminal.peek")`, `run("layout.resize")`, `run("app.settings")`, `openOverlay`, `closeOverlay`, `setAgentOrder`, `setShared`, `props`.
+- Process/files: `exec("git", ...)`, `watchFolder(repoRoot)`, and `exec("sh", ["-c", 'unset HC_TERMINAL_ID; exec tbus "$@"', "tbus", ...])` for tbus reads (Windows falls back to `exec("tbus", ...)`).
 
 Git reads, per repository `cwd`:
 
@@ -168,13 +183,15 @@ git --no-optional-locks status --porcelain=v2 --branch --untracked-files=normal
 
 No `keys.json`: this mod defines no default shortcuts.
 
-Display preferences live in `shared("multi-repo.preferences")`, `{ showBranch, showStatus }`, both defaulting to true. `lib/preferences.js` normalizes malformed values and flips one key at a time; the sidebar reads it on every render, so the settings panel updates every open copy without a custom event.
+Display preferences live in `shared("multi-repo.preferences")`, `{ showBranch, showStatus, showTbus, autoDock, dockColumns }`, with the first four defaulting to true and `dockColumns` defaulting to 2. `lib/preferences.js` normalizes malformed values and flips one key at a time; the sidebar reads it on every render, so the settings panel updates every open copy without a custom event.
 
-Icons are seven Lucide SVG files, ISC licensed; `THIRD_PARTY.md` carries the notice.
+Icons are Lucide SVG files, ISC licensed; `THIRD_PARTY.md` carries the notice.
 
 ## Watch out
 
-- **This mod runs programs and reads outside its own folder.** It calls `exec("git", ...)` in each visible repository `cwd`, and watches local repository roots with `watchFolder`. It makes no network requests. Git failures keep the last successful value and retry later.
+- **This mod runs programs and reads outside its own folder.** It calls `exec("git", ...)` in each visible repository `cwd`, watches local repository roots with `watchFolder`, and runs `tbus agent ls --json` / `tbus task ls --all --json` while the sidebar is shown. It makes no network requests. Git failures keep the last successful value and retry later; tbus failures hide the footer and retry after 15s.
+- **tbus reads must clear `HC_TERMINAL_ID`.** Without `unset HC_TERMINAL_ID`, tbus treats the caller as a restricted runtime Agent instead of the operator and only returns that Agent's slice. The first tbus command may also start the tbus daemon if it is installed but not running. `tbus` binary absence makes the shell command exit non-zero; the mod then hides the footer instead of surfacing an error.
+- Only local terminals participate in tbus matching; terminal addresses containing `/` (remote machines) are ignored. The footer is also hidden when the focused terminal is not a live tbus Agent or when that Agent has no owned/assigned tasks.
 - `git --no-optional-locks status` is required. Without the flag, Herdr's git process can create `.git/index.lock` when the project being viewed is the same repository that contains the mod, which blocks other git commands and causes the sidebar to look like it is twitching.
 - `git status --porcelain=v2` must be supported. Parse failures leave the previous branch/status in place.
 - The mod folder name is part of every icon path (`mods/multi-repo-sidebar/icons/...`). Renaming the folder requires changing `Icon()` and `ProgramIcon` asset paths.
@@ -194,6 +211,7 @@ Icons are seven Lucide SVG files, ISC licensed; `THIRD_PARTY.md` carries the not
 2. Installing the share puts a card named `Multi-Repo-Sidebar` with Herdr's default thumbnail under `Settings → Look → Layout`; switching to it shows requirement rows, a workspace repository line, a branch line, and top-level agents.
 3. A repository with more than one live child agent shows one dim repository label and one agent row per child; a child sub-agent under an agent has a tree rail and opens a peek window when clicked.
 4. Each repository name shows git state right after it; the branch line below shows only the branch and never repeats the status. Toggling `Git 状态` off hides every status but keeps branch lines; toggling `仓库分支名` off hides every branch line but keeps status.
-5. Clicking the active requirement row collapses and expands the workspace; clicking an inactive one selects it. Narrowing the sidebar below 160px shows the rail. The settings panel's `在 Herdr 设置中切换布局` row closes it and opens `Settings → Look`.
-6. `herdr-app status` reports `errors: []` after switching layouts.
+5. Clicking the active requirement row collapses and expands the workspace; clicking an inactive one selects it. Narrowing the sidebar below 160px shows the rail and hides the tbus footer. The settings panel's `在 Herdr 设置中切换布局` row closes it and opens `Settings → Look`.
+6. With tbus installed and the focused terminal mapped to a tbus Agent that owns or is assigned a task, the footer shows that task's requirement/parent tree, direct tasks use `foreground`, context tasks use `muted`, and clicking a task focuses the assignee's live terminal. Without tbus or without related tasks, the footer does not render at all. Toggling `tbus 任务` off hides it immediately.
 7. The `Agents` tab lists agents with program icons, status, relative time and sub-agent folds; the sort button switches between requirement groups and priority sections; pinning and narrow-rail rows both work.
+8. `herdr-app status` reports `errors: []` after switching layouts.

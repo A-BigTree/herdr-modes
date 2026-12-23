@@ -84,6 +84,13 @@ export function Status(t, status) {
   return div().size(7).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
 }
 
+export function TaskState(t, state) {
+  if (state === "done") return Icon("check", 13).text_color(t.done ?? t.ansi2);
+  if (state === "failed" || state === "lost" || state === "cancelled")
+    return Icon("cross", 12).text_color(state === "cancelled" ? t.dim : t.blocked);
+  return Icon("todo", 12).text_color(t.muted);
+}
+
 export function AgentStatus(t, status, compact = false) {
   if (!status) return div().size(7).flex_none();
   const color = t[status] ?? t.dim;
