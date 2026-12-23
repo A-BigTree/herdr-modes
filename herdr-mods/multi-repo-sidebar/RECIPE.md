@@ -16,7 +16,7 @@ The mod fills one sidebar block. The recommended width is 280px; the block needs
 - **Repository label**, 24px tall, indented 24px: a 12px branch icon and repository name both in `dim`, git state on the right, and a count pill when more than one direct agent lives in that repository.
 - **Repository branch line**, 20px tall, left-aligned with the repository icon: branch name in `dim`.
 - **Repository agents and sub-agents**, 26px tall: repository agents are indented 24px and use a 12px tree rail; deeper sub-agents keep the same rail style at 12px per level. Agent names use `foreground`, so agents read as the subject and repositories read as descriptions. Agent status is on the right.
-- **tbus footer**, only when the focused terminal maps to a tbus Agent with related tasks: a 1px top border, a 30px header (`tbus 任务`, the Agent id/name, a task-count pill, a collapse button), and up to 200px of scrollable task rows. Rows show a tree chevron when they have children, a task-state glyph, `jN`, title, assignee `rN`, and a `done/total` pill for descendants. Directly related tasks use `foreground`; context tasks in the same tree use `muted`.
+- **tbus footer**, only when the focused terminal maps to a tbus Agent with related tasks: a 1px top border, a 30px header (`tbus 任务`, the Agent name, a task-count pill), and task rows that grow with the requirements list (no inner height cap). Rows show a todo/check/cross task-state icon, title, and a `done/total` pill for descendants; child tasks sit inside a thin vertical guide line without tree glyphs, leading arrows, or visible `jN`/`rN` ids. Directly related tasks use `foreground`; context tasks in the same tree use `muted`.
 - **Agents group header**, 28px tall: the requirement name or priority section (`Needs you`, `Done`, `Working`, `Idle`), a count, and, when folded, the most urgent status badge plus `›`.
 - **Agent row**, 30px tall: a 16px program icon, the agent name, an optional `· detail`, the machine for remote agents, a sub-agent fold chevron, relative time, and the status. Hovering swaps the time for a 13px pin button.
 - **Agent sub-agent row**, 26px tall: 8px indent with 8px tree rails and a 6px gap (each deeper level adds 10px), a 14px program icon, the terminal name, and status.
@@ -44,14 +44,13 @@ Git state, after the repository name:
 - `⇣N` commits to pull, `ansi1` color.
 - Icon and number are separate 10.5px text nodes with `gap(2)`; status groups have `gap(7)`.
 
-tbus task state glyphs, left of `jN`:
+tbus task state glyphs, left of the title:
 
-- `running`: 12px spinner, `900ms` rotation.
-- `blocked`/`failed`/`lost`: 14px rounded badge with `!`/`✘` on a `blocked` tint.
-- `done`: 7px filled `done` dot.
-- `queued`: 7px ring in `accent`.
-- `waiting`/`ready`: 7px ring in `idle`/`dim`.
-- `cancelled`: short dim dash.
+- `done`: check icon in `done`/`ansi2` color.
+- `failed`/`lost`/`cancelled`: cross icon in `blocked` color (`cancelled` in `dim`).
+- everything else (`waiting`, `ready`, `queued`, `running`, `blocked`): todo box icon in `muted` color.
+
+Child tasks are indented instead of using agent tree rails; task and assignee ids stay in the tooltip only.
 
 Agents view, mirroring Herdr's built-in `agents` mod:
 
@@ -73,8 +72,7 @@ Clicks and keys:
 - Repository label: focuses its first agent.
 - Terminal with a pane: `run("pane.focus", { pane })`.
 - Terminal with no pane (a child sub-agent): `run("terminal.peek", { terminal })`, which opens the peek window.
-- tbus footer header chevron: toggles the whole section, stored under `multi-repo.tbus.section-collapsed` in `localStorage`.
-- tbus task row chevron: toggles that node's children, stored as a set under `multi-repo.tbus.collapsed`.
+- tbus root task click: toggles its children, stored as a set under `multi-repo.tbus.collapsed`; child task rows have no collapse control.
 - tbus task row click: focuses the task assignee's live terminal (`pane.focus`, or `terminal.peek` when it has no pane); when no live terminal matches and the node has children, it toggles the node instead.
 - Agents view row: `run("pane.focus", { pane })`; right click reuses this mod's `panel: "actions"` popup. A listed sub-agent uses `pane.focus` by terminal, others use `terminal.peek`. The hover pin calls `run("terminal.pin", { terminal, pinned })`.
 - Agents group header or fold chevron: toggles that group or agent in memory.
@@ -112,7 +110,7 @@ mods/multi-repo-sidebar/
   lib/tbus.js
   lib/preferences.js
   lib/ui.js
-  icons/{branch,check,chevron-down,chevron-right,clock,folder,layers,pin,pin-off,plus,settings,spinner}.svg
+  icons/{branch,check,chevron-down,chevron-right,clock,cross,folder,layers,pin,pin-off,plus,settings,spinner,todo}.svg
   THIRD_PARTY.md
 ```
 

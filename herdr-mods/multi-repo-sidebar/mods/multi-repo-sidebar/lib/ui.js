@@ -85,25 +85,10 @@ export function Status(t, status) {
 }
 
 export function TaskState(t, state) {
-  if (state === "running")
-    return svg("mods/multi-repo-sidebar/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
-  if (state === "blocked" || state === "failed" || state === "lost")
-    return div()
-      .flex_none()
-      .size(14)
-      .rounded(4)
-      .bg(`${t.blocked}26`)
-      .text_size(10)
-      .font_bold()
-      .text_color(t.blocked)
-      .flex()
-      .items_center()
-      .justify_center()
-      .child(state === "blocked" ? "!" : "✘");
-  if (state === "done") return div().size(7).flex_none().rounded(4).bg(t.done ?? t.working);
-  if (state === "cancelled") return div().w(7).flex_none().text_size(10).text_color(t.dim).child("–");
-  const ring = state === "queued" ? t.accent : (t.idle ?? t.dim);
-  return div().size(7).flex_none().rounded(4).border(1.5).border_color(ring);
+  if (state === "done") return Icon("check", 13).text_color(t.done ?? t.ansi2);
+  if (state === "failed" || state === "lost" || state === "cancelled")
+    return Icon("cross", 12).text_color(state === "cancelled" ? t.dim : t.blocked);
+  return Icon("todo", 12).text_color(t.muted);
 }
 
 export function AgentStatus(t, status, compact = false) {
