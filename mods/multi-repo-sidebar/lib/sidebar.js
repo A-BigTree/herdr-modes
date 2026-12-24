@@ -1708,7 +1708,7 @@ export default class RequirementsSidebar extends View {
         v_flex()
           .id("requirements-top")
           .flex_basis(0)
-          .flex_grow(tbus ? 11 : 1)
+          .flex_grow(1)
           .flex_shrink(1)
           .min_h(0)
           .child(this.header(t, model.requirements.length, agents().length))
@@ -1730,7 +1730,7 @@ export default class RequirementsSidebar extends View {
           v_flex()
             .id("tbus-dock")
             .flex_basis(0)
-            .flex_grow(9)
+            .flex_grow(1)
             .flex_shrink(1)
             .min_h(0)
             .child(this.tbusPanel(tbus, t)),
