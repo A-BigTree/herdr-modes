@@ -364,7 +364,7 @@ export default class RequirementsSidebar extends View {
   tbusDependencyTooltip(deps) {
     const items = deps.map((dep) => {
       const state = dep.state ? taskStateLabel(dep.state) : "未知";
-      return `${dep.id} ${dep.title || dep.id}（${state}）`;
+      return `${dep.title || "未命名任务"}（${state}）`;
     });
     return `前置：${items.join("、")}`;
   }
