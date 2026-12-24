@@ -1866,33 +1866,40 @@ export default class RequirementsSidebar extends View {
           .child(TaskState(t, task.state)),
       )
       .child(
-        div()
+        h_flex()
           .flex_1()
           .min_w(0)
-          .truncate()
-          .when(depth === 0, (el) => el.text_size(12.5).font_medium())
-          .when(depth > 0, (el) => el.text_size(12))
-          .text_color(node.direct ? t.foreground : t.muted)
-          .child(task.title || node.id),
-      )
-      .when(deps.length > 0, (el) =>
-        el.child(
-          h_flex()
-            .id(`tbus-task-deps-${node.id}`)
-            .flex_none()
-            .px(3)
-            .rounded(4)
-            .items_center()
-            .cursor_pointer()
-            .hover((style) => style.bg(t.selected))
-            .tooltip(this.tbusDependencyTooltip(deps))
-            .on_click((_event, cx) => {
-              cx.stop_propagation();
-              const target = deps.find((dep) => !dep.done) ?? deps[0];
-              this.jumpToDependency(target.id, cx);
-            })
-            .child(div().text_size(10.5).text_color(depPending ? t.working : t.dim).child(depLabel)),
-        ),
+          .gap(5)
+          .items_center()
+          .child(
+            div()
+              .flex_initial()
+              .min_w(0)
+              .truncate()
+              .when(depth === 0, (el) => el.text_size(12.5).font_medium())
+              .when(depth > 0, (el) => el.text_size(12))
+              .text_color(node.direct ? t.foreground : t.muted)
+              .child(task.title || node.id),
+          )
+          .when(deps.length > 0, (el) =>
+            el.child(
+              h_flex()
+                .id(`tbus-task-deps-${node.id}`)
+                .flex_none()
+                .px(3)
+                .rounded(4)
+                .items_center()
+                .cursor_pointer()
+                .hover((style) => style.bg(t.selected))
+                .tooltip(this.tbusDependencyTooltip(deps))
+                .on_click((_event, cx) => {
+                  cx.stop_propagation();
+                  const target = deps.find((dep) => !dep.done) ?? deps[0];
+                  this.jumpToDependency(target.id, cx);
+                })
+                .child(div().text_size(10.5).text_color(depPending ? t.working : t.dim).child(depLabel)),
+            ),
+          ),
       )
       .when(node.total > 0, (el) => el.child(CountPill(`${node.done}/${node.total}`)));
   }
