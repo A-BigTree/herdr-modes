@@ -11,7 +11,7 @@ import {
   parseNumstat,
   parsePaths,
   parsePorcelain,
-} from "../mods/better-files-preview/lib/git-changes.js";
+} from "../mods/multi-repo-sidebar/lib/git-changes.js";
 
 const NUL = "\0";
 

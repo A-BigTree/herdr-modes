@@ -15,6 +15,34 @@ cp -R "$source"/. "$target"/
 
 herdr-app check "$target"
 
+if [[ -d "$app_home/layouts" ]]; then
+  LAYOUT_DIR="$app_home/layouts" node <<'NODE'
+const fs = require("fs");
+const path = require("path");
+const dir = process.env.LAYOUT_DIR;
+function migrate(node) {
+  if (!node || typeof node !== "object") return false;
+  let changed = false;
+  if (node.content?.mod === "better-files-preview") {
+    const tab = node.content.props?.tab ?? (node.id === "changes" ? "changes" : "files");
+    node.content = { mod: "multi-repo-sidebar", props: { tab } };
+    changed = true;
+  }
+  for (const child of node.children ?? []) if (migrate(child)) changed = true;
+  return changed;
+}
+for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".json"))) {
+  const full = path.join(dir, file);
+  try {
+    const layout = JSON.parse(fs.readFileSync(full, "utf8"));
+    if (!migrate(layout)) continue;
+    fs.writeFileSync(full, JSON.stringify(layout, null, 2) + "\n");
+    console.log(`Migrated layout '${file}' from better-files-preview to multi-repo-sidebar`);
+  } catch {}
+}
+NODE
+fi
+
 mkdir -p "$app_home/layouts"
 layout_target="$app_home/layouts/$layout_name.json"
 layout_tmp="$layout_target.tmp"
@@ -42,7 +70,15 @@ if (shipped?.children) {
   const custom = new Map();
   for (const block of existing?.children ?? []) {
     const mod = block?.content?.mod;
-    if (mod && mod !== "files" && mod !== "changes") custom.set(block.id, block.content);
+    if (
+      mod &&
+      mod !== "files" &&
+      mod !== "changes" &&
+      mod !== "better-files-preview" &&
+      mod !== "multi-repo-sidebar"
+    ) {
+      custom.set(block.id, block.content);
+    }
   }
   shipped.children = shipped.children.map((block) =>
     custom.has(block.id) ? { ...block, content: custom.get(block.id) } : block,
@@ -51,6 +87,12 @@ if (shipped?.children) {
 fs.writeFileSync(process.env.LAYOUT_TMP, JSON.stringify(layout, null, 2) + "\n");
 NODE
 mv "$layout_tmp" "$layout_target"
+
+if [[ -d "$app_home/mods/better-files-preview" ]]; then
+  rm -rf "$app_home/mods/better-files-preview"
+  echo "Removed legacy better-files-preview mod"
+fi
+rm -rf "$app_home/cache/better-files-preview"
 
 echo "Installed $mod_name in $target"
 echo "Installed layout '$layout_name' (settings card: $layout_name)"

@@ -21,3 +21,22 @@ test("shared layout keeps Herdr's default settings thumbnail", () => {
 test("shared layout points at the shipped sidebar mod", () => {
   assert.ok(modsIn(layout).includes("multi-repo-sidebar"));
 });
+
+test("shared layout uses the merged mod for files and changes", () => {
+  const find = (node, id) => {
+    if (node?.id === id) return node;
+    for (const child of node?.children ?? []) {
+      const hit = find(child, id);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const body = find(layout, "panel-body");
+  assert.deepEqual(
+    body.children.map((block) => block.content),
+    [
+      { mod: "multi-repo-sidebar", props: { tab: "files" } },
+      { mod: "multi-repo-sidebar", props: { tab: "changes" } },
+    ],
+  );
+});

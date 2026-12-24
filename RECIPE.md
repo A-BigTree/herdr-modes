@@ -1,6 +1,6 @@
-# Multi-Repo Sidebar
+# herdr-modes / Multi-Repo Sidebar
 
-A Herdr sidebar mod for requirements that fan out across several repositories. Each space becomes a requirement, the workspace repository and its agents sit underneath it, and the repositories that the workspace agent spawned its sub-agents into are shown as dim labels above those agents. Powerlevel10k-style git state sits after each repository name; branch names stay on their own line, so long project names no longer hide them. A `需求 | Agents` switch at the top opens an agents view that mirrors Herdr's default agent list, grouped by requirement or ordered by priority. When tbus is installed, a collapsible footer shows the focused Agent's related tbus tasks and the requirement/parent tree they belong to. A gear button opens a small display-settings panel. The share also installs a layout card named `Multi-Repo-Sidebar` under `Settings → Look → Layout`, which is the manual switch entry; it keeps Herdr's default thumbnail, and a mod-only install has no entry at all.
+One Herdr share package in the `herdr-modes` repository. The single `multi-repo-sidebar` mod serves both the sidebar and the right-hand Files/Changes preview panel, selected by layout props (`tab: "files" | "changes"` or an overlay panel). The sidebar turns each space into a requirement, with the workspace repository and agents underneath and sub-agent repositories shown as dim labels above the agents. Powerlevel10k-style git state sits after each repository name; branch names stay on their own line. A `需求 | Agents` switch opens an agents view grouped by requirement or ordered by priority. When tbus is installed, a fixed-height footer shows the focused Agent's related tbus tasks, their requirement/parent tree, and their `after` prerequisites. The preview panel replaces Herdr's built-in Files and Changes blocks with lazy file trees, branch change trees, Markdown previews, Diffs and Mermaid diagrams. A gear button opens a small display-settings panel. The share also installs a layout card named `Multi-Repo-Sidebar` under `Settings → Look → Layout`, keeping Herdr's default thumbnail.
 
 ![Multi-Repo Sidebar](preview.png)
 
@@ -16,11 +16,24 @@ The mod fills one sidebar block. The recommended width is 280px; the block needs
 - **Repository label**, 24px tall, indented 24px: a 12px branch icon and repository name both in `dim`, git state on the right, and a count pill when more than one direct agent lives in that repository.
 - **Repository branch line**, 20px tall, left-aligned with the repository icon: branch name in `dim`.
 - **Repository agents and sub-agents**, 26px tall: repository agents are indented 24px and use a 12px tree rail; deeper sub-agents keep the same rail style at 12px per level. Agent names use `foreground`, so agents read as the subject and repositories read as descriptions. Agent status is on the right.
-- **tbus footer**, only when the focused terminal maps to a tbus Agent with related tasks: a 1px top border, a 30px header (`tbus 任务`, the Agent name, a task-count pill), and task rows that grow with the requirements list (no inner height cap). Rows show a todo/check/cross task-state icon, title, and a `done/total` pill for descendants; child tasks sit inside a thin vertical guide line without tree glyphs, leading arrows, or visible `jN`/`rN` ids. Directly related tasks use `foreground`; context tasks in the same tree use `muted`.
+- **tbus task board**, only when the focused terminal maps to a tbus Agent with related tasks: a 1px top border, a 32px header (`tbus任务看板` with an accent bar, the Agent name, a root-requirement count pill), and an independently scrolling task list. The requirements area takes 55% and the board 45% of the sidebar; without tbus tasks the requirements area fills the height. Rows show a todo/check/cross task-state icon, title, an optional dependency marker (`← j26` or `← N 项`), and a `done/total` pill for descendants; child tasks sit inside a thin vertical guide line without tree glyphs, leading arrows, or visible `jN`/`rN` ids. The newest two requirement groups open by default and the rest collapse by default. Directly related tasks use `foreground`; context tasks in the same tree use `muted`.
 - **Agents group header**, 28px tall: the requirement name or priority section (`Needs you`, `Done`, `Working`, `Idle`), a count, and, when folded, the most urgent status badge plus `›`.
 - **Agent row**, 30px tall: a 16px program icon, the agent name, an optional `· detail`, the machine for remote agents, a sub-agent fold chevron, relative time, and the status. Hovering swaps the time for a 13px pin button.
 - **Agent sub-agent row**, 26px tall: 8px indent with 8px tree rails and a 6px gap (each deeper level adds 10px), a 14px program icon, the terminal name, and status.
-- **Rail below 160px**: the requirement view keeps 32×28 avatar cells (the tbus footer is hidden there); the agents view shows compact 32×26 rows with a small index and status. Both end with an `≡` / `A` view toggle and a `»` expand control.
+- **Rail below 160px**: the requirement view keeps 32×28 avatar cells (the tbus board is hidden there); the agents view shows compact 32×26 rows with a small index and status. Both end with an `≡` / `A` view toggle and a `»` expand control.
+
+### Files and Changes preview
+
+The same mod fills the right side panel (368px by default) as a rounded card on `background` with a `border`. Its role is chosen from layout props.
+
+- **Files header**, 42px: `Files`, then the folder name on the right in `dim`.
+- **Changes header**, 42px: `Changes`, a file count, the base name (for example `main` or `origin/main`) in `muted`, then `+N` in `ansi2` and `−N` in `ansi1`. Click the base name to pick another one; a failed git read adds a `!` with the error as its tooltip.
+- **File row**, 26px: a chevron for an open or closed folder (files get a 12px gap instead), a folder or file icon in `muted`, the name, and in the Files view an `A` / `M` / `D` / `U` mark for uncommitted changes (`A` in `ansi2`, `D` and `U` in `ansi1`, `M` in `blocked`). Each nesting level adds 14px.
+- **Change row**, 26px: the status letter in the same colors (untracked files show `A`), the icon, the name (a rename shows `old → new`), then `+N` and `−N`. Folder rows show the number of files beneath them; a 5px `working` dot marks files that still have uncommitted edits.
+- **Preview header**, 42px: `←` to go back, a `预览 | Diff` segmented control (`selected` background on the active half), and the file path on the right.
+- **Markdown preview**: rendered headings, lists, code blocks and links. Relative links open the target file in the panel; `http(s)` and `mailto:` links open in the system browser.
+- **Mermaid block**: when `mmdc` is installed, a bordered row with `mermaid 图表` and a `渲染` button; while drawing it says `渲染中…`, then the diagram shows as an image inside a horizontally scrolling frame. A failed render shows the error and a `重试` button. Without `mmdc` the block stays a normal code block.
+- **Diff**: monospaced rows with a line-number gutter; `+` rows tinted `ansi2`, `−` rows `ansi1`, hunk headers on `raised`. At most 1,500 rows and 4,000 characters per row.
 
 All colors come from `theme()`: `chrome`, `border`, `foreground`, `muted`, `dim`, `selected`, `hover`, `working`, `accent`, `blocked`, `ansi1`, `ansi2`.
 
@@ -52,6 +65,28 @@ tbus task state glyphs, left of the title:
 
 Child tasks are indented instead of using agent tree rails; task and assignee ids stay in the tooltip only.
 
+tbus dependencies come from each task's `after` array (prerequisite task ids, one or many, possibly in another requirement):
+
+- A row with prerequisites shows a compact marker before the progress pill: one prerequisite `← j26`, several `← N 项`.
+- Unmet prerequisites (`state !== "done"`) use the `working` color; all-done prerequisites use `dim`.
+- The marker tooltip lists each prerequisite's id, title, state and requirement; clicking it expands/scrolls to that task when visible, and focuses its assignee's live terminal when available. Cross-requirement prerequisites are resolved from the full task list.
+- Siblings are ordered topologically so prerequisites come before dependents; ties keep numeric id order and cycles fall back deterministically instead of hanging.
+
+Files/Changes preview behavior:
+
+- The panel follows the focused terminal: its folder is the focused pane's `cwd`, else the focused terminal's `cwd`, else the active space's folder. Remote spaces run git on their machine through `exec`'s `on`.
+- A visit to another folder starts a new context; results from the previous folder are dropped. Expanded folders are remembered per folder while the mod is open.
+- Folders load one level at a time: 500 entries per folder, 5,000 in total, folders first. Clicking a folder expands or collapses it.
+- Clicking a file opens its preview. `.md` and `.markdown` files start in `预览`; in the Changes view every other file starts in `Diff`; in the Files view they start in `预览`. Deleted files open in `Diff` because they have no content to preview. The last choice per file extension is remembered for the session.
+- A Markdown preview is split at ` ```mermaid ` fences. The text parts render through `TextView.markdown`; each diagram is its own block. When a Markdown file with diagrams first opens, the mod runs `mmdc --version` once; only when that succeeds does it draw the `渲染` buttons.
+- Rendering writes the diagram to `cache/better-files-preview-mermaid/` in Herdr's config folder (the directory name is kept for compatibility with existing cached diagrams) and runs `mmdc -i <name>.mmd -o <name>.svg -b transparent -c <name>.json`. The config turns off `htmlLabels` and picks mermaid's `dark` or `default` theme from the Herdr background color. On macOS with Google Chrome installed it also passes `-p puppeteer.json` so `mmdc` uses that browser instead of a downloaded Chromium. A diagram whose SVG already exists shows without running `mmdc`.
+- `Diff` in the Changes view is `git diff <base> -- <path>`; untracked files show their whole content as added lines. `Diff` in the Files view is against `HEAD`, and a clean file reports `没有未提交的改动`.
+- Files over 1 MiB cannot be read (`readTextFile`'s limit); text over 400,000 characters is truncated; binary files report that there is no text preview.
+- Base detection, in order: an override saved in `shared("better-files-preview.base")`; the first of `origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, `develop` that exists (merge-base with `HEAD`); else the empty tree. The branch's own upstream is never used.
+- The base picker is the same mod under `props().panel === "base"`, opened as a 260×320 popup. The diagram window is the same mod under `props().panel === "diagram"`.
+- Changed files come from three reads against the base: `git diff --name-status -M -z`, `git ls-files --others --exclude-standard -z` and `git diff --numstat -M -z`. At most 2,000 files are listed.
+- The tree keeps only the folders on the way to a changed file. Folders start expanded; a click folds one. The list scrolls once to the row matching the focused folder.
+
 Agents view, mirroring Herdr's built-in `agents` mod:
 
 - `shared("multi-repo.view")` is `"requirements"` or `"agents"`; `shared("agents.sort")` is `"grouped"` or `"priority"`, the same key the built-in mod uses.
@@ -74,6 +109,7 @@ Clicks and keys:
 - Terminal with no pane (a child sub-agent): `run("terminal.peek", { terminal })`, which opens the peek window.
 - tbus root task click: toggles its children, stored as a set under `multi-repo.tbus.collapsed`; child task rows have no collapse control.
 - tbus task row click: focuses the task assignee's live terminal (`pane.focus`, or `terminal.peek` when it has no pane); when no live terminal matches and the node has children, it toggles the node instead.
+- tbus dependency marker click: stops propagation, expands collapsed ancestors, scrolls the board to the prerequisite's root (`ScrollHandle.scroll_to_item`), and focuses the prerequisite assignee's live terminal when available.
 - Agents view row: `run("pane.focus", { pane })`; right click reuses this mod's `panel: "actions"` popup. A listed sub-agent uses `pane.focus` by terminal, others use `terminal.peek`. The hover pin calls `run("terminal.pin", { terminal, pinned })`.
 - Agents group header or fold chevron: toggles that group or agent in memory.
 - Sort button: `openOverlay` with this mod and `props: { panel: "sort" }`; an item writes `shared("agents.sort")` and closes the popup.
@@ -103,21 +139,31 @@ tbus data loads after 500ms and a 2000ms tick checks a 4s TTL on success or a 15
 layouts/Multi-Repo-Sidebar.json
 mods/multi-repo-sidebar/
   mod.json
-  main.js
+  main.js                    # role router: sidebar vs Files/Changes preview
+  lib/sidebar.js             # sidebar view
+  lib/files-panel.js         # Files/Changes preview view
   lib/model.js
   lib/agents-view.js
   lib/branches.js
-  lib/tbus.js
+  lib/docking.js
+  lib/grid.js
   lib/preferences.js
+  lib/tbus.js
   lib/ui.js
-  icons/{branch,check,chevron-down,chevron-right,clock,cross,folder,layers,pin,pin-off,plus,settings,spinner,todo}.svg
+  lib/git-changes.js
+  lib/tree.js
+  lib/links.js
+  lib/location.js
+  lib/mermaid.js
+  icons/{branch,check,chevron-down,chevron-right,clock,cross,file,folder,layers,pin,pin-off,plus,settings,spinner,todo}.svg
   THIRD_PARTY.md
+tools/build-layout.mjs
 ```
 
 `mod.json`:
 
 ```json
-{ "version": "0.5.0", "place": "none", "title": "Multi-Repo Sidebar" }
+{ "version": "0.6.0", "place": "none", "title": "Multi-Repo Sidebar" }
 ```
 
 ## Install
@@ -153,6 +199,15 @@ Add the mod to any layout:
 }
 ```
 
+The right-panel blocks use the same mod with props:
+
+```json
+{ "id": "files", "type": "block", "content": { "mod": "multi-repo-sidebar", "props": { "tab": "files" } } }
+{ "id": "changes", "type": "block", "content": { "mod": "multi-repo-sidebar", "props": { "tab": "changes" } } }
+```
+
+`./sync.sh` installs the mod and layout, migrates layouts that still reference `better-files-preview`, and removes the legacy `better-files-preview` mod folder and cache.
+
 The share also ships `layouts/Multi-Repo-Sidebar.json`. Herdr Settings lists layouts, not mods: without that file there is no Settings entry. The card's label is the layout filename (`Multi-Repo-Sidebar`), and it deliberately has no `"preview"`, so Herdr draws its default thumbnail instead of a screenshot. The install script must copy the layout file and the mod folder; switching is `Settings → Look → Layout → Multi-Repo-Sidebar` or `run("layout.switch", { name: "Multi-Repo-Sidebar" })`.
 
 Data path:
@@ -163,7 +218,7 @@ Data path:
 - Workspace repository: the first live top-level terminal's `cwd` that is not `home()`, else `space.folder`. Repository name and branch come from git.
 - Direct children of each top-level agent are grouped by their git root (`git rev-parse --path-absolute --show-toplevel`), not by the immediate `cwd`. Same root means one repository label. Deeper sub-agents stay under their parent.
 - The workspace repository's branch status is read from its own `cwd`; each repository label reads its own first agent `cwd`.
-- tbus footer: the focused terminal address must be a local bare terminal id (no machine prefix). `agentForTerminal` matches it against a live tbus Agent's `runtime_id` (smallest `rN` wins). `selectTbusTrees` marks tasks whose `owner` or `assignee` equals that Agent id as direct, resolves each direct task to its requirement root (or the topmost parent when there is no requirement), then pulls in that whole subtree. Roots sort open first, then newest `update_time`, then numeric id; children sort by numeric id. Each node carries descendant `done`/`total` counts and a `direct` flag.
+- tbus footer: the focused terminal address must be a local bare terminal id (no machine prefix). `agentForTerminal` matches it against a live tbus Agent's `runtime_id` (smallest `rN` wins). `selectTbusTrees` marks tasks whose `owner` or `assignee` equals that Agent id as direct, resolves each direct task to its requirement root (or the topmost parent when there is no requirement), then pulls in that whole subtree. Roots sort open first, then newest `update_time`, then numeric id; children sort topologically by `after` prerequisites with numeric id as the stable tie-break. Each node carries descendant `done`/`total` counts, a `direct` flag, and resolved `deps` (`id`, `title`, `state`, `done`, `requirement`, `requirementTitle`) for its `after` array.
 
 Herdr API and commands used:
 
@@ -194,7 +249,7 @@ Icons are Lucide SVG files, ISC licensed; `THIRD_PARTY.md` carries the notice.
 - Only local terminals participate in tbus matching; terminal addresses containing `/` (remote machines) are ignored. The footer is also hidden when the focused terminal is not a live tbus Agent or when that Agent has no owned/assigned tasks.
 - `git --no-optional-locks status` is required. Without the flag, Herdr's git process can create `.git/index.lock` when the project being viewed is the same repository that contains the mod, which blocks other git commands and causes the sidebar to look like it is twitching.
 - `git status --porcelain=v2` must be supported. Parse failures leave the previous branch/status in place.
-- The mod folder name is part of every icon path (`mods/multi-repo-sidebar/icons/...`). Renaming the folder requires changing `Icon()` and `ProgramIcon` asset paths.
+- The mod folder name is part of every icon path (`mods/multi-repo-sidebar/icons/...`). Renaming the folder requires changing both `Icon()`/`ProgramIcon` in `lib/ui.js` and `icon()` in `lib/files-panel.js`.
 - `place: "none"` means the mod draws nothing until a layout block points at it. The shipped layout is the entry point; installing only `mods/multi-repo-sidebar` leaves Settings unchanged and gives the person no place to switch.
 - The settings panel is the same mod under `props().panel === "settings"`; that copy must render no tree and start no git timers. Keep the `shared` key shape stable, or old `shared.json` values will silently reset.
 - There is no aggregate status in the requirement view and no repository/sub-agent fold there; only requirement collapse exists. The agents view has its own group and sub-agent folds.
@@ -205,6 +260,11 @@ Icons are Lucide SVG files, ISC licensed; `THIRD_PARTY.md` carries the notice.
 - `watchFolder` is capped at 64 roots. Remote repositories rely on the 15s TTL instead of local folder watching.
 - The preview uses test agents created with `hc run`; they are not part of the build.
 
+- **The preview also runs programs and reads outside its own folder.** It calls read-only `git` commands in the focused folder's repository (all starting with `--no-optional-locks`), watches the repository root with `watchFolder`, opens web links with the system `open` / `xdg-open` / `cmd` (only `http`, `https`, `mailto`; links leaving the repository are ignored), and runs `mmdc` after an explicit click on `渲染` when `mmdc` is installed. Rendered diagrams stay in `cache/better-files-preview-mermaid/` under Herdr's config folder until removed by hand.
+- The preview keeps the existing `shared("better-files-preview.base")` and `shared("better-files-preview.mmdc")` keys and `cache/better-files-preview-mermaid/` directory so earlier configuration and renders survive the merge; only the external mod name changed.
+- The merged mod routes on props: `tab: "files" | "changes"` or `panel: "base" | "diagram"` go to `lib/files-panel.js`; everything else (including sidebar overlays `settings`, `sort`, `actions`) goes to `lib/sidebar.js`. Keep the two prop sets disjoint.
+- `sync.sh` migrates any layout that still points at `better-files-preview` to the merged `multi-repo-sidebar` blocks, removes the legacy `better-files-preview` mod folder and its cache, and preserves unrelated custom side-panel mods.
+
 ## Done when
 
 1. `herdr-app check mods/multi-repo-sidebar` prints `check passed`.
@@ -212,6 +272,8 @@ Icons are Lucide SVG files, ISC licensed; `THIRD_PARTY.md` carries the notice.
 3. A repository with more than one live child agent shows one dim repository label and one agent row per child; a child sub-agent under an agent has a tree rail and opens a peek window when clicked.
 4. Each repository name shows git state right after it; the branch line below shows only the branch and never repeats the status. Toggling `Git 状态` off hides every status but keeps branch lines; toggling `仓库分支名` off hides every branch line but keeps status.
 5. Clicking the active requirement row collapses and expands the workspace; clicking an inactive one selects it. Narrowing the sidebar below 160px shows the rail and hides the tbus footer. The settings panel's `在 Herdr 设置中切换布局` row closes it and opens `Settings → Look`.
-6. With tbus installed and the focused terminal mapped to a tbus Agent that owns or is assigned a task, the footer shows that task's requirement/parent tree, direct tasks use `foreground`, context tasks use `muted`, and clicking a task focuses the assignee's live terminal. Without tbus or without related tasks, the footer does not render at all. Toggling `tbus 任务` off hides it immediately.
-7. The `Agents` tab lists agents with program icons, status, relative time and sub-agent folds; the sort button switches between requirement groups and priority sections; pinning and narrow-rail rows both work.
-8. `herdr-app status` reports `errors: []` after switching layouts.
+6. With tbus installed and the focused terminal mapped to a tbus Agent that owns or is assigned a task, the board shows that task's requirement/parent tree at the bottom 45%, direct tasks use `foreground`, context tasks use `muted`, and clicking a task focuses the assignee's live terminal. Without tbus or without related tasks, the board does not render at all. Toggling `tbus 任务` off hides it immediately.
+7. Tasks with `after` prerequisites show `← j26` / `← N 项`; unmet prerequisites use `working` color, fulfilled ones use `dim`, tooltip lists prerequisite states, clicking the marker reveals/focuses the prerequisite, and siblings are topologically ordered.
+8. The right panel's `Files` button shows the focused folder tree from the same mod, and `Changes` shows the branch change tree against its base. Markdown preview, relative links, base picker and Diff work; clicking a mermaid block's `渲染` generates and shows the SVG.
+9. The `Agents` tab lists agents with program icons, status, relative time and sub-agent folds; the sort button switches between requirement groups and priority sections; pinning and narrow-rail rows both work.
+10. `herdr-app status` reports `errors: []` after switching layouts.

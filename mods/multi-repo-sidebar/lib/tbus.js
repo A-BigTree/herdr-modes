@@ -44,6 +44,62 @@ export function taskStateLabel(state) {
   return TASK_STATE_LABELS[state] ?? String(state ?? "");
 }
 
+export function dependencyLabel(deps) {
+  const list = Array.isArray(deps) ? deps : [];
+  if (!list.length) return "";
+  return list.length === 1 ? `← ${list[0].id}` : `← ${list.length} 项`;
+}
+
+export function dependencyPending(deps) {
+  return (Array.isArray(deps) ? deps : []).some((dep) => !dep?.done);
+}
+
+function resolveDependencies(task, byId) {
+  const seen = new Set();
+  const deps = [];
+  for (const raw of Array.isArray(task?.after) ? task.after : []) {
+    const id = String(raw ?? "");
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const dep = byId.get(id);
+    const requirementId = dep?.requirement ?? null;
+    const requirement = requirementId ? byId.get(requirementId) : null;
+    deps.push({
+      id,
+      title: dep?.title ?? "",
+      state: dep?.state ?? null,
+      done: dep?.state === "done",
+      requirement: requirementId,
+      requirementTitle: requirement?.title ?? null,
+    });
+  }
+  return deps;
+}
+
+function orderByDependencies(ids, byId) {
+  const siblings = new Set(ids);
+  const deps = new Map();
+  for (const id of ids) {
+    const after = Array.isArray(byId.get(id)?.after) ? byId.get(id).after : [];
+    deps.set(
+      id,
+      after.map(String).filter((dep) => dep !== id && siblings.has(dep)),
+    );
+  }
+  const state = new Map();
+  const ordered = [];
+  const visit = (id) => {
+    const mark = state.get(id);
+    if (mark === 2 || mark === 1) return;
+    state.set(id, 1);
+    for (const dep of deps.get(id) ?? []) visit(dep);
+    state.set(id, 2);
+    ordered.push(id);
+  };
+  for (const id of ids) visit(id);
+  return ordered;
+}
+
 export function agentForTerminal(agents, terminalAddress) {
   const raw = String(terminalAddress ?? "");
   if (!raw || raw.includes("/") || !Array.isArray(agents)) return null;
@@ -105,8 +161,16 @@ export function selectTbusTrees(tasks, agentId) {
     if (!task || path.has(id)) return null;
     const nextPath = new Set(path);
     nextPath.add(id);
-    const node = { id, task, direct: direct.has(id), done: 0, total: 0, children: [] };
-    for (const childId of children.get(id) ?? []) {
+    const node = {
+      id,
+      task,
+      direct: direct.has(id),
+      done: 0,
+      total: 0,
+      deps: resolveDependencies(task, byId),
+      children: [],
+    };
+    for (const childId of orderByDependencies(children.get(id) ?? [], byId)) {
       const child = build(childId, nextPath);
       if (!child) continue;
       node.children.push(child);

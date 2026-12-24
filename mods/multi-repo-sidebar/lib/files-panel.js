@@ -17,7 +17,7 @@ import {
   collectChanges,
   markOf,
   parsePorcelain,
-} from "./lib/git-changes.js";
+} from "./git-changes.js";
 import {
   appHome,
   checking,
@@ -37,10 +37,10 @@ import {
   window,
   writeTextFile,
 } from "herdr";
-import { resolveLink } from "./lib/links.js";
-import { locate, locationKey } from "./lib/location.js";
-import { diagramId, splitMermaid } from "./lib/mermaid.js";
-import { buildTree, treeRows } from "./lib/tree.js";
+import { resolveLink } from "./links.js";
+import { locate, locationKey } from "./location.js";
+import { diagramId, splitMermaid } from "./mermaid.js";
+import { buildTree, treeRows } from "./tree.js";
 
 const BASE_KEY = "better-files-preview.base";
 const MMDC_KEY = "better-files-preview.mmdc";
@@ -65,7 +65,7 @@ const rowHeight = (size) => Math.ceil(size * 1.8);
 const charWidth = (size) => size * 0.64;
 
 function icon(name, size, color) {
-  return svg(`mods/better-files-preview/icons/${name}.svg`).size(size).flex_none().text_color(color);
+  return svg(`mods/multi-repo-sidebar/icons/${name}.svg`).size(size).flex_none().text_color(color);
 }
 
 function statusColor(status, t) {
@@ -600,7 +600,7 @@ export default class RepoPanel extends View {
     const width = Math.max(480, Math.min(box.w, 1800, (1100 * box.w) / box.h));
     const height = Math.max(360, (width * box.h) / box.w);
     openOverlay({
-      mod: "better-files-preview",
+      mod: "multi-repo-sidebar",
       kind: "window",
       key: `better-files-preview-diagram-${name}`,
       width: Math.round(width + 32),
@@ -753,7 +753,7 @@ export default class RepoPanel extends View {
 
   pickBase() {
     openOverlay({
-      mod: "better-files-preview",
+      mod: "multi-repo-sidebar",
       kind: "popup",
       width: 260,
       height: 320,

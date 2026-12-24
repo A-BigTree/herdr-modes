@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentForTerminal,
+  dependencyLabel,
+  dependencyPending,
   isOpenTask,
   parseTbusJson,
   selectTbusTrees,
@@ -134,6 +136,82 @@ test("children sort by numeric id and cycles do not hang", () => {
   assert.deepEqual(trees[0].children.map((node) => node.id), ["j2", "j10"]);
   assert.equal(trees[0].children[0].children[0].id, "j3");
   assert.ok(trees.length <= 2);
+});
+
+test("dependency labels summarize one or many prerequisites", () => {
+  assert.equal(dependencyLabel([]), "");
+  assert.equal(dependencyLabel(null), "");
+  assert.equal(
+    dependencyLabel([{ id: "j26", done: true }]),
+    "← j26",
+  );
+  assert.equal(
+    dependencyLabel([
+      { id: "j26", done: true },
+      { id: "j28", done: false },
+    ]),
+    "← 2 项",
+  );
+  assert.equal(dependencyPending([{ id: "j26", done: true }]), false);
+  assert.equal(
+    dependencyPending([
+      { id: "j26", done: true },
+      { id: "j28", done: false },
+    ]),
+    true,
+  );
+});
+
+test("task dependencies resolve sibling, cross-requirement and missing prerequisites", () => {
+  const tasks = [
+    task("j1", { type: "req", requirement: "j1", title: "需求一", state: "running", owner: "r2" }),
+    task("j2", { parent: "j1", requirement: "j1", state: "done", title: "任务 B" }),
+    task("j3", {
+      parent: "j1",
+      requirement: "j1",
+      state: "waiting",
+      after: ["j2", "j6", "j9", "j2"],
+    }),
+    task("j5", { type: "req", requirement: "j5", title: "需求二", state: "running", owner: "r1" }),
+    task("j6", { parent: "j5", requirement: "j5", title: "任务 D", state: "running" }),
+  ];
+  const trees = selectTbusTrees(tasks, "r2");
+  const node = trees[0].children.find((child) => child.id === "j3");
+  assert.deepEqual(node.deps, [
+    { id: "j2", title: "任务 B", state: "done", done: true, requirement: "j1", requirementTitle: "需求一" },
+    { id: "j6", title: "任务 D", state: "running", done: false, requirement: "j5", requirementTitle: "需求二" },
+    {
+      id: "j9",
+      title: "",
+      state: null,
+      done: false,
+      requirement: null,
+      requirementTitle: null,
+    },
+  ]);
+  assert.equal(dependencyPending(node.deps), true);
+});
+
+test("siblings are ordered so prerequisites come before dependents", () => {
+  const tasks = [
+    task("j1", { type: "req", requirement: "j1", state: "running", owner: "r2" }),
+    task("j2", { parent: "j1", requirement: "j1", state: "waiting", after: ["j3"] }),
+    task("j3", { parent: "j1", requirement: "j1", state: "done" }),
+    task("j4", { parent: "j1", requirement: "j1", state: "waiting", after: ["j2"] }),
+  ];
+  const trees = selectTbusTrees(tasks, "r2");
+  assert.deepEqual(
+    trees[0].children.map((node) => node.id),
+    ["j3", "j2", "j4"],
+  );
+  tasks.push(
+    task("j20", { parent: "j1", requirement: "j1", state: "waiting", after: ["j21"] }),
+    task("j21", { parent: "j1", requirement: "j1", state: "waiting", after: ["j20"] }),
+  );
+  const cyclic = selectTbusTrees(tasks, "r2")[0].children.map((node) => node.id);
+  assert.equal(cyclic.length, 5);
+  assert.ok(cyclic.indexOf("j3") < cyclic.indexOf("j2"));
+  assert.ok(cyclic.indexOf("j2") < cyclic.indexOf("j4"));
 });
 
 test("task states have stable open/label helpers", () => {

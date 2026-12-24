@@ -14,10 +14,10 @@ const layout = () => ({
   ],
 });
 
-test("the panel blocks point at the Better Files Preview", () => {
+test("the panel blocks point at the merged sidebar mod", () => {
   const body = buildLayout(layout()).children[1].children[0];
-  assert.deepEqual(body.children[0].content, { mod: "better-files-preview", props: { tab: "files" } });
-  assert.deepEqual(body.children[1].content, { mod: "better-files-preview", props: { tab: "changes" } });
+  assert.deepEqual(body.children[0].content, { mod: "multi-repo-sidebar", props: { tab: "files" } });
+  assert.deepEqual(body.children[1].content, { mod: "multi-repo-sidebar", props: { tab: "changes" } });
 });
 
 test("everything else is kept as it was", () => {

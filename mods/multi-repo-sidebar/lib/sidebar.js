@@ -21,7 +21,7 @@ import {
   watchFolder,
   window,
 } from "herdr";
-import { baseName, buildRequirements, displayName, normalizeId, rankOf } from "./lib/model.js";
+import { baseName, buildRequirements, displayName, normalizeId, rankOf } from "./model.js";
 import {
   DOCK_OFF_KEY,
   DOCK_SEQ_KEY,
@@ -35,14 +35,14 @@ import {
   nextGroupSequence,
   reconcileDocks,
   spaceFromChain,
-} from "./lib/docking.js";
+} from "./docking.js";
 import {
   GRIDS_KEY,
   heightFix,
   planRows,
   resizePx,
   widthFix,
-} from "./lib/grid.js";
+} from "./grid.js";
 import {
   cacheKey,
   dueRequests,
@@ -50,15 +50,22 @@ import {
   parseGitStatus,
   parseRepoRoot,
   uniqueRequests,
-} from "./lib/branches.js";
+} from "./branches.js";
 import {
   PREFERENCES_KEY,
   PREFERENCE_TOGGLES,
   clampDockColumns,
   normalizePreferences,
   togglePreference as flipPreference,
-} from "./lib/preferences.js";
-import { agentForTerminal, parseTbusJson, selectTbusTrees, taskStateLabel } from "./lib/tbus.js";
+} from "./preferences.js";
+import {
+  agentForTerminal,
+  dependencyLabel,
+  dependencyPending,
+  parseTbusJson,
+  selectTbusTrees,
+  taskStateLabel,
+} from "./tbus.js";
 import {
   Avatar,
   AgentStatus,
@@ -71,7 +78,7 @@ import {
   Status,
   TaskState,
   ToggleRow,
-} from "./lib/ui.js";
+} from "./ui.js";
 import {
   SORTS,
   collectAgents,
@@ -80,7 +87,7 @@ import {
   kidStatus,
   normalizeSort,
   trackChanges,
-} from "./lib/agents-view.js";
+} from "./agents-view.js";
 
 const AGENT_CHANGED_KEY = "multi-repo.agents.changed";
 
@@ -131,6 +138,7 @@ function slotKey(slot) {
 export default class RequirementsSidebar extends View {
   init(_props, cx) {
     this.scroll = ScrollHandle.new();
+    this.tbusScroll = ScrollHandle.new();
     this.revealed = null;
     this.model = null;
     this.focusedTerminal = null;
@@ -342,6 +350,55 @@ export default class RequirementsSidebar extends View {
     const local = normalizeId(agent?.runtime_id);
     if (!local) return null;
     return (this.model.nodes ?? []).find((node) => !node.machine && node.local === local) ?? null;
+  }
+
+  tbusPathTo(id, nodes) {
+    for (const node of nodes ?? []) {
+      if (node.id === id) return [node];
+      const path = this.tbusPathTo(id, node.children);
+      if (path.length) return [node, ...path];
+    }
+    return [];
+  }
+
+  tbusDependencyTooltip(deps) {
+    return `${deps
+      .map((dep) => {
+        const state = dep.state ? taskStateLabel(dep.state) : "未知";
+        const requirement =
+          dep.requirement && dep.requirement !== dep.id && dep.requirementTitle
+            ? ` · 需求 ${dep.requirement} ${dep.requirementTitle}`
+            : "";
+        return `前置 ${dep.id} ${dep.title || dep.id}（${state}）${requirement}`;
+      })
+      .join("；")} · 点击查看前置任务`;
+  }
+
+  jumpToDependency(id, cx) {
+    if (!id) return;
+    const roots = this.tbusView()?.roots ?? [];
+    const path = this.tbusPathTo(id, roots);
+    const rootIndex = path.length ? roots.findIndex((root) => root.id === path[0].id) : -1;
+    if (path.length) {
+      let changed = false;
+      for (const ancestor of path.slice(0, -1)) {
+        if (!ancestor.children?.length) continue;
+        const defaultCollapsed = ancestor === path[0] && rootIndex >= 2;
+        if (!this.tbusCollapsedState(ancestor.id, defaultCollapsed)) continue;
+        this.tbusCollapsed.delete(ancestor.id);
+        this.tbusExpanded.add(ancestor.id);
+        changed = true;
+      }
+      if (changed) {
+        writeSet("multi-repo.tbus.collapsed", this.tbusCollapsed);
+        writeSet("multi-repo.tbus.expanded", this.tbusExpanded);
+      }
+      if (rootIndex >= 0) this.tbusScroll.scroll_to_item(rootIndex);
+      cx.notify();
+    }
+    const task = path[path.length - 1]?.task ?? (this.tbus.tasks ?? []).find((candidate) => candidate?.id === id);
+    const assigneeNode = task?.assignee ? this.tbusAgentTerminal(task.assignee) : null;
+    if (assigneeNode) this.focusAgent(assigneeNode);
   }
 
   branchLine(info, t, indent, prefs) {
@@ -1735,6 +1792,7 @@ export default class RequirementsSidebar extends View {
           .min_h(0)
           .overflow_y_scrollbar()
           .mode("always")
+          .track_scroll(this.tbusScroll)
           .pb(8)
           .children(this.tbusRows(tbus.roots, t)),
       );
@@ -1777,6 +1835,9 @@ export default class RequirementsSidebar extends View {
     const assigneeNode = this.tbusAgentTerminal(assignee);
     const stateLabel = taskStateLabel(task.state);
     const rootToggle = depth === 0 && hasChildren;
+    const deps = node.deps ?? [];
+    const depLabel = dependencyLabel(deps);
+    const depPending = dependencyPending(deps);
     const tooltip = `${node.id} · ${task.title || node.id} · ${stateLabel}${assignee ? ` · ${assignee}` : ""}${
       node.direct ? " · 直接相关" : ""
     }${rootToggle ? (collapsed ? " · 点击展开" : " · 点击折叠") : ""}`;
@@ -1813,6 +1874,25 @@ export default class RequirementsSidebar extends View {
           .when(depth > 0, (el) => el.text_size(12))
           .text_color(node.direct ? t.foreground : t.muted)
           .child(task.title || node.id),
+      )
+      .when(deps.length > 0, (el) =>
+        el.child(
+          h_flex()
+            .id(`tbus-task-deps-${node.id}`)
+            .flex_none()
+            .px(3)
+            .rounded(4)
+            .items_center()
+            .cursor_pointer()
+            .hover((style) => style.bg(t.selected))
+            .tooltip(this.tbusDependencyTooltip(deps))
+            .on_click((_event, cx) => {
+              cx.stop_propagation();
+              const target = deps.find((dep) => !dep.done) ?? deps[0];
+              this.jumpToDependency(target.id, cx);
+            })
+            .child(div().text_size(10.5).text_color(depPending ? t.working : t.dim).child(depLabel)),
+        ),
       )
       .when(node.total > 0, (el) => el.child(CountPill(`${node.done}/${node.total}`)));
   }
