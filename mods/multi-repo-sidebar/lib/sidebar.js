@@ -362,16 +362,11 @@ export default class RequirementsSidebar extends View {
   }
 
   tbusDependencyTooltip(deps) {
-    return `${deps
-      .map((dep) => {
-        const state = dep.state ? taskStateLabel(dep.state) : "未知";
-        const requirement =
-          dep.requirement && dep.requirement !== dep.id && dep.requirementTitle
-            ? ` · 需求 ${dep.requirement} ${dep.requirementTitle}`
-            : "";
-        return `前置 ${dep.id} ${dep.title || dep.id}（${state}）${requirement}`;
-      })
-      .join("；")} · 点击查看前置任务`;
+    const items = deps.map((dep) => {
+      const state = dep.state ? taskStateLabel(dep.state) : "未知";
+      return `${dep.id} ${dep.title || dep.id}（${state}）`;
+    });
+    return `前置：${items.join("、")}`;
   }
 
   jumpToDependency(id, cx) {

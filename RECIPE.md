@@ -69,7 +69,7 @@ tbus dependencies come from each task's `after` array (prerequisite task ids, on
 
 - A row with prerequisites shows a compact marker before the progress pill: one prerequisite `← j26`, several `← N 项`.
 - Unmet prerequisites (`state !== "done"`) use the `working` color; all-done prerequisites use `dim`.
-- The marker tooltip lists each prerequisite's id, title, state and requirement; clicking it expands/scrolls to that task when visible, and focuses its assignee's live terminal when available. Cross-requirement prerequisites are resolved from the full task list.
+- The marker sits right after the task title and its tooltip lists each prerequisite's id, title and state; clicking it expands/scrolls to that task when visible, and focuses its assignee's live terminal when available. Cross-requirement prerequisites are resolved from the full task list.
 - Siblings are ordered topologically so prerequisites come before dependents; ties keep numeric id order and cycles fall back deterministically instead of hanging.
 
 Files/Changes preview behavior:
